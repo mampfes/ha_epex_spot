@@ -20,6 +20,7 @@ from .const import (
     CONF_SOURCE_ENERGYFORECAST,
     CONF_SOURCE_ENERGYCHARTS,
     CONF_SOURCE_HOFER_GRUENSTROM,
+    CONF_SOURCE_SPOTTY,
     CONF_SURCHARGE_ABS,
     CONF_SURCHARGE_PERC,
     CONF_TAX,
@@ -41,6 +42,7 @@ from .EPEXSpot import (
     ENTSOE,
     EnergyCharts,
     HoferGruenstrom,
+    Spotty,
 )
 
 CONF_SOURCE_LIST = (
@@ -52,6 +54,7 @@ CONF_SOURCE_LIST = (
     CONF_SOURCE_ENERGYFORECAST,
     CONF_SOURCE_ENERGYCHARTS,
     CONF_SOURCE_HOFER_GRUENSTROM,
+    CONF_SOURCE_SPOTTY,
 )
 
 
@@ -94,7 +97,9 @@ class EpexSpotConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore
             vol.Schema(
                 {
                     vol.Required(CONF_MARKET_AREA): vol.In(areas),
-                    vol.Required(CONF_DURATION): vol.All(vol.Coerce(int), vol.In(durations)),
+                    vol.Required(CONF_DURATION): vol.All(
+                        vol.Coerce(int), vol.In(durations)
+                    ),
                     vol.Required(CONF_TOKEN): vol.Coerce(str),
                 }
             )
@@ -102,7 +107,9 @@ class EpexSpotConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore
             else vol.Schema(
                 {
                     vol.Required(CONF_MARKET_AREA): vol.In(areas),
-                    vol.Required(CONF_DURATION): vol.All(vol.Coerce(int), vol.In(durations)),
+                    vol.Required(CONF_DURATION): vol.All(
+                        vol.Coerce(int), vol.In(durations)
+                    ),
                 },
             )
         )
@@ -125,6 +132,7 @@ class EpexSpotConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore
             title = f"{self._source_name} ({market_area})"
 
             unique_id = f"{DOMAIN} {self._source_name} {market_area}"
+
             await self.async_set_unique_id(unique_id)
             self._abort_if_unique_id_configured()
 
@@ -251,6 +259,12 @@ def getParametersForSource(
             HoferGruenstrom.HoferGruenstrom.MARKET_AREAS,
             HoferGruenstrom.HoferGruenstrom.SUPPORTED_DURATIONS,
             False,
+        )
+    if source_name == CONF_SOURCE_SPOTTY:
+        return (
+            Spotty.Spotty.MARKET_AREAS,
+            Spotty.Spotty.SUPPORTED_DURATIONS,
+            True,
         )
 
     return ([], [], False)
