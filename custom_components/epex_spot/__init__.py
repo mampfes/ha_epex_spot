@@ -234,7 +234,7 @@ class EpexSpotDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         """Initialize."""
         self.source = source
-        self._error_count = 0
+        self._fetch_failed = False
 
         super().__init__(hass, _LOGGER, name=DOMAIN)
 
@@ -250,11 +250,17 @@ class EpexSpotDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await asyncio.sleep(random.uniform(0, 9 * 60))
         try:
             await self.source.fetch()
-            self._error_count = 0
-        except Exception:  # pylint: disable=broad-except
-            self._error_count += 1
-            if self._error_count >= 3:
-                raise
+        except Exception as err:  # pylint: disable=broad-except
+            # Known prices remain valid, entities become unavailable as soon as there
+            # is no price for the current time. Log only once to avoid spamming the log.
+            if not self._fetch_failed:
+                _LOGGER.info("Fetching prices from %s failed: %r", self.source.name, err)
+                self._fetch_failed = True
+            _LOGGER.debug("Fetch error details", exc_info=True)
+        else:
+            if self._fetch_failed:
+                _LOGGER.info("Fetching prices from %s works again", self.source.name)
+                self._fetch_failed = False
 
 
 class EpexSpotEntity(CoordinatorEntity, Entity):

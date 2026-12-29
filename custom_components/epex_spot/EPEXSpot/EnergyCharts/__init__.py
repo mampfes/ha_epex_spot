@@ -5,6 +5,8 @@ import logging
 import aiohttp
 from typing import List
 
+from homeassistant.helpers.update_coordinator import UpdateFailed
+
 from ...common import Marketprice, average_marketdata
 
 _LOGGER = logging.getLogger(__name__)
@@ -109,9 +111,8 @@ class EnergyCharts:
         unit = json_data.get("unit", "EUR/MWh")
 
         if not unix_seconds or not prices:
-            _LOGGER.error("Energy-Charts API returned empty data")
-            self._marketdata = []
-            return
+            # keep existing prices and let the caller handle the error
+            raise UpdateFailed("Energy-Charts API returned empty data")
 
         durations = []
         for i in range(1, len(unix_seconds)):
