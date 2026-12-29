@@ -1,5 +1,6 @@
 """SourceShell"""
 
+import asyncio
 from datetime import timedelta
 import logging
 from typing import Any
@@ -34,6 +35,7 @@ from custom_components.epex_spot.const import (
     DEFAULT_SURCHARGE_PERC,
     DEFAULT_TAX,
     EMPTY_EXTREME_PRICE_INTERVAL_RESP,
+    FETCH_TIMEOUT,
 )
 from custom_components.epex_spot.EPEXSpot import (
     SMARD,
@@ -147,7 +149,15 @@ class SourceShell:
         return self._sorted_marketdata_today
 
     async def fetch(self, *args: Any):
-        await self._source.fetch()
+        # Without a limit, an unresponsive server blocks the startup of Home Assistant
+        # until the bootstrap timeout cancels the setup, which is then never retried.
+        try:
+            async with asyncio.timeout(FETCH_TIMEOUT):
+                await self._source.fetch()
+        except TimeoutError as err:
+            raise TimeoutError(
+                f"{self.name} did not respond within {FETCH_TIMEOUT} seconds"
+            ) from err
 
     def update_time(self):
         if (len(self.marketdata)) == 0:
