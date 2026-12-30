@@ -13,6 +13,7 @@ from .const import (
     ATTR_BUY_VOLUME_MWH,
     ATTR_DATA,
     ATTR_END_TIME,
+    ATTR_KNOWN_UNTIL,
     ATTR_QUANTILE,
     ATTR_RANK,
     ATTR_SELL_VOLUME_MWH,
@@ -67,11 +68,17 @@ class EpexSpotMarketPriceSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        known_until = self._source.known_until
+        known_until_iso = (
+            dt_util.as_local(known_until).isoformat() if known_until else None
+        )
+
         data = [
             {
                 ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
                 ATTR_END_TIME: dt_util.as_local(e.end_time).isoformat(),
                 self._localized.attr_name_per_kwh: e.market_price_per_kwh,
+                ATTR_KNOWN_UNTIL: known_until_iso,
             }
             for e in self._source.marketdata
         ]
@@ -105,6 +112,11 @@ class EpexSpotTotalPriceSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        known_until = self._source.known_until
+        known_until_iso = (
+            dt_util.as_local(known_until).isoformat() if known_until else None
+        )
+
         data = [
             {
                 ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
@@ -112,6 +124,7 @@ class EpexSpotTotalPriceSensorEntity(EpexSpotEntity, SensorEntity):
                 self._localized.attr_name_per_kwh: self._source.to_total_price(
                     e.market_price_per_kwh
                 ),
+                ATTR_KNOWN_UNTIL: known_until_iso,
             }
             for e in self._source.marketdata
         ]
