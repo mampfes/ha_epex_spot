@@ -44,6 +44,9 @@ You can choose between multiple sources:
 
    ⚠️ **Note:** The SSL certificate used by the Hofer Grünstrom API is not trusted publicly. Therefore, when using this source, the integration will ignore SSL certificate verification. This is a potential security risk, so please be aware of this when using this source.
 
+9. EpexPredictor
+   [EpexPredictor](https://github.com/b3nn0/EpexPredictor) is a statistical tool to predict EPEX prices up to 6 days ahead based on various variables. You can either access the [ready-to-use installment](https://epexpredictor.batzill.com) from the author of EpexPredictor, or run your own model. Kudos go to https://github.com/b3nn0/EpexPredictor
+
 If you like this component, please give it a star on [github](https://github.com/mampfes/hacs_epex_spot).
 
 ## Installation
