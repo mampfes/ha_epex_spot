@@ -25,6 +25,7 @@ from custom_components.epex_spot.const import (
     CONF_SOURCE_SMARTENERGY,
     CONF_SOURCE_TIBBER,
     CONF_SOURCE_HOFER_GRUENSTROM,
+    CONF_SOURCE_EPEX_PREDICTOR,
     CONF_SURCHARGE_ABS,
     CONF_SURCHARGE_PERC,
     CONF_TAX,
@@ -34,6 +35,7 @@ from custom_components.epex_spot.const import (
     DEFAULT_SURCHARGE_PERC,
     DEFAULT_TAX,
     EMPTY_EXTREME_PRICE_INTERVAL_RESP,
+    EPEX_PREDICTOR_PUBLIC_URL,
 )
 from custom_components.epex_spot.EPEXSpot import (
     SMARD,
@@ -44,6 +46,7 @@ from custom_components.epex_spot.EPEXSpot import (
     ENTSOE,
     EnergyCharts,
     HoferGruenstrom,
+    EpexPredictor,
 )
 from .extreme_price_interval import find_extreme_price_interval, get_start_times
 
@@ -110,6 +113,13 @@ class SourceShell:
                 duration=config_entry.options.get(CONF_DURATION, DEFAULT_DURATION),
                 session=session,
             )
+        elif config_entry.data[CONF_SOURCE] == CONF_SOURCE_EPEX_PREDICTOR:
+            self._source = EpexPredictor.EpexPredictor(
+                market_area=config_entry.data[CONF_MARKET_AREA],
+                duration=config_entry.options.get(CONF_DURATION, DEFAULT_DURATION),
+                url=config_entry.data.get("url", EPEX_PREDICTOR_PUBLIC_URL),
+                session=session,
+            )
         else:
             raise ValueError(f"Unsupported source: {config_entry.data[CONF_SOURCE]}")
 
@@ -136,6 +146,14 @@ class SourceShell:
     @property
     def marketdata(self):
         return self._source.marketdata
+
+    @property
+    def known_until(self):
+        """Return known_until timestamp if available."""
+        source = self._source
+        if hasattr(source, 'known_until'):
+            return source.known_until
+        return None
 
     @property
     def marketdata_now(self):
