@@ -12,6 +12,7 @@ ATTR_VOLUME_MWH = "volume_mwh"
 ATTR_RANK = "rank"
 ATTR_QUANTILE = "quantile"
 ATTR_PRICE_PER_KWH = "price_per_kwh"
+ATTR_KNOWN_UNTIL = "knownUntil"
 
 CONFIG_VERSION = 2
 CONF_SOURCE = "source"
@@ -27,6 +28,7 @@ CONF_SOURCE_ENERGYFORECAST = "Energyforecast.de"
 CONF_SOURCE_ENTSOE = "ENTSO-E-Transparency"
 CONF_SOURCE_ENERGYCHARTS = "Energy-Charts.info"
 CONF_SOURCE_HOFER_GRUENSTROM = "Hofer Gruenstrom"
+CONF_SOURCE_EPEX_PREDICTOR = "EpexPredictor"
 
 # configuration options for total price calculation
 CONF_SURCHARGE_PERC = "percentage_surcharge"
@@ -62,3 +64,7 @@ CT_PER_KWH = "ct/kWh"
 
 
 TIBBER_DEMO_TOKEN = "3A77EECF61BD445F47241A5A36202185C35AF3AF58609E19B53F3A8872AD7BE1-1"
+
+# EpexPredictor defaults
+EPEX_PREDICTOR_PUBLIC_URL = "https://epexpredictor.batzill.com"
+EPEX_PREDICTOR_MARKET_AREAS = ["DE", "AT", "BE", "FR", "NL", "SE1", "SE2", "SE3", "SE4", "DK1", "DK2", "ES", "PT"]

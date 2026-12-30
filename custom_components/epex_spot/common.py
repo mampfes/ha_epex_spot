@@ -13,11 +13,13 @@ class Marketprice:
         duration: int,
         price: float,
         unit: str = UOM_EUR_PER_KWH,
+        known_until: Optional[datetime] = None,
     ):
         self._start_time = start_time
         self._end_time = self._start_time + timedelta(minutes=duration)
         self._market_price_per_kwh = price
         self._unit = unit
+        self._known_until = known_until
 
     def __repr__(self):
         return f"{self.__class__.__name__}(start: {self._start_time.isoformat()}, end: {self._end_time.isoformat()}, marketprice: {self._market_price_per_kwh} {self._unit})"  # noqa: E501
@@ -37,6 +39,9 @@ class Marketprice:
     def market_price_per_kwh(self):
         return self._market_price_per_kwh
 
+    @property
+    def known_until(self):
+        return self._known_until
 
 def compress_marketdata(data: List[Marketprice], duration: int) -> List[Marketprice]:
     entries: List[Marketprice] = []

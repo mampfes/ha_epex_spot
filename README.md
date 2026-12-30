@@ -44,6 +44,9 @@ You can choose between multiple sources:
 
    ⚠️ **Note:** The SSL certificate used by the Hofer Grünstrom API is not trusted publicly. Therefore, when using this source, the integration will ignore SSL certificate verification. This is a potential security risk, so please be aware of this when using this source.
 
+9. EpexPredictor
+   [EpexPredictor](https://github.com/b3nn0/EpexPredictor) is a statistical tool to predict EPEX prices up to 6 days ahead based on various variables. You can either access the [ready-to-use installment](https://epexpredictor.batzill.com) from the author of EpexPredictor, or run your own model. Kudos go to https://github.com/b3nn0/EpexPredictor
+
 If you like this component, please give it a star on [github](https://github.com/mampfes/hacs_epex_spot).
 
 ## Installation
@@ -97,6 +100,23 @@ data:
   - start_time: "2022-12-16T01:00:00+00:00"
     end_time: "2022-12-16T02:00:00+00:00"
     price_per_kwh: 0.12247
+```
+
+In case of **EpexPredictor** the sensor attributes also contains the time stamp until which the data is **known**. Any data beyond that time stamp is a predicted forecast.
+```yaml
+data:
+  - start_time: '2026-12-30T08:30:00+01:00'
+    end_time: '2026-12-30T09:30:00+01:00'
+    price_per_kwh: 0.292115
+  - start_time: '2026-12-30T08:45:00+01:00'
+    end_time: '2026-12-30T09:45:00+01:00'
+    price_per_kwh: 0.250564
+...
+  - start_time: '2027-01-04T08:30:00+01:00'
+    end_time: '2027-01-04T09:30:00+01:00'
+    price_per_kwh: 0.251422
+
+ knownUntil: '2026-12-30T23:45:00+01:00'
 ```
 
 The total market price will be calculated as follows:

@@ -20,6 +20,7 @@ from .const import (
     CONF_SOURCE_ENERGYFORECAST,
     CONF_SOURCE_ENERGYCHARTS,
     CONF_SOURCE_HOFER_GRUENSTROM,
+    CONF_SOURCE_EPEX_PREDICTOR,
     CONF_SURCHARGE_ABS,
     CONF_SURCHARGE_PERC,
     CONF_TAX,
@@ -31,6 +32,8 @@ from .const import (
     DEFAULT_SURCHARGE_PERC,
     DEFAULT_TAX,
     DOMAIN,
+    EPEX_PREDICTOR_PUBLIC_URL,
+    EPEX_PREDICTOR_MARKET_AREAS,
 )
 from .EPEXSpot import (
     SMARD,
@@ -41,6 +44,7 @@ from .EPEXSpot import (
     ENTSOE,
     EnergyCharts,
     HoferGruenstrom,
+    EpexPredictor,
 )
 
 CONF_SOURCE_LIST = (
@@ -52,6 +56,7 @@ CONF_SOURCE_LIST = (
     CONF_SOURCE_ENERGYFORECAST,
     CONF_SOURCE_ENERGYCHARTS,
     CONF_SOURCE_HOFER_GRUENSTROM,
+    CONF_SOURCE_EPEX_PREDICTOR,
 )
 
 
@@ -90,6 +95,21 @@ class EpexSpotConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore
 
         areas, durations, requires_token = getParametersForSource(self._source_name)
 
+        # Build description placeholders (existing + new)
+        description_placeholders = {}
+        if self._source_name == CONF_SOURCE_HOFER_GRUENSTROM:
+            description_placeholders["ssl_warning"] = "Warning: SSL certificate verification is disabled for this source."
+        if self._source_name == CONF_SOURCE_EPEX_PREDICTOR:
+            description_placeholders["epexpredictor_info"] = (
+                "Choose a market area and slot duration. "
+                "You can use the public server at epexpredictor.batzill.com or enter a custom URL."
+            )
+
+        # --- EpexPredictor uses a multi-step flow ---
+        if self._source_name == CONF_SOURCE_EPEX_PREDICTOR:
+            return await self.async_step_epex_predictor()
+
+        # Standard flow for all other sources (unchanged)      
         data_schema = (
             vol.Schema(
                 {
@@ -107,17 +127,108 @@ class EpexSpotConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore
             )
         )
 
-        # Add warning for HoferGruenstrom about disabled SSL
-        description_placeholders = {"ssl_warning": ""}
-        if self._source_name == CONF_SOURCE_HOFER_GRUENSTROM:
-            description_placeholders["ssl_warning"] = "Warning: SSL certificate verification is disabled for this source."
-
         return self.async_show_form(
             step_id="market_area",
             data_schema=data_schema,
             description_placeholders=description_placeholders,
         )
 
+    async def async_step_epex_predictor(self, user_input=None):
+        """Handle the server selection for EpexPredictor."""
+        if user_input is not None:
+            server_choice = user_input[CONF_SOURCE]
+
+            if server_choice == "public":
+                url = EPEX_PREDICTOR_PUBLIC_URL
+                return await self.async_step_epex_predictor_profile()
+
+            if server_choice == "custom":
+                return await self.async_step_epex_predictor_url()
+
+        # Show server selection form
+        data_schema = vol.Schema(
+            {
+                vol.Required(CONF_SOURCE): vol.In(
+                    sorted(
+                        ("public", "custom"),
+                        key=lambda s: s.casefold(),
+                    )
+                )
+            }
+        )
+        description_placeholders = {
+            "public_url": EPEX_PREDICTOR_PUBLIC_URL,
+        }
+        return self.async_show_form(
+            step_id="epex_predictor",
+            data_schema=data_schema,
+            description_placeholders=description_placeholders,
+        )
+
+    async def async_step_epex_predictor_url(self, user_input=None):
+        """Handle custom URL entry for EpexPredictor."""
+        errors = {}
+
+        if user_input is not None:
+            url = user_input.get("url", "").strip().rstrip("/")
+            if url and url.startswith(("http://", "https://")):
+                # Store URL for use in next step
+                self._epex_predictor_url = url
+                return await self.async_step_epex_predictor_profile()
+            errors["base"] = "invalid_url"
+
+        data_schema = vol.Schema(
+            {
+                vol.Required("url", default=""): vol.Coerce(str),
+            }
+        )
+        return self.async_show_form(
+            step_id="epex_predictor_url",
+            data_schema=data_schema,
+            errors=errors,
+        )
+
+    async def async_step_epex_predictor_profile(self, user_input=None):
+        """Handle market area and duration selection for EpexPredictor."""
+        areas = sorted(EPEX_PREDICTOR_MARKET_AREAS, key=lambda s: s.casefold())
+        durations = list(EpexPredictor.EpexPredictor.SUPPORTED_DURATIONS)
+
+        if user_input is not None:
+            market_area = user_input[CONF_MARKET_AREA]
+            duration = user_input[CONF_DURATION]
+
+            # Retrieve URL (set during previous steps)
+            url = getattr(self, "_epex_predictor_url", EPEX_PREDICTOR_PUBLIC_URL)
+
+            title = f"EpexPredictor ({market_area})"
+            unique_id = f"{DOMAIN} {CONF_SOURCE_EPEX_PREDICTOR} {market_area}"
+            await self.async_set_unique_id(unique_id)
+            self._abort_if_unique_id_configured()
+
+            data = {
+                CONF_SOURCE: CONF_SOURCE_EPEX_PREDICTOR,
+                CONF_MARKET_AREA: market_area,
+                "url": url,
+            }
+            options = {CONF_DURATION: duration}
+
+            return self.async_create_entry(
+                title=title,
+                data=data,
+                options=options,
+            )
+
+        data_schema = vol.Schema(
+            {
+                vol.Required(CONF_MARKET_AREA): vol.In(areas),
+                vol.Required(CONF_DURATION): vol.All(vol.Coerce(int), vol.In(durations)),
+            }
+        )
+        return self.async_show_form(
+            step_id="epex_predictor_profile",
+            data_schema=data_schema,
+        )
+  
     async def async_step_market_area(self, user_input=None):
         if user_input is not None:
             # create an entry for this configuration
@@ -250,6 +361,12 @@ def getParametersForSource(
         return (
             HoferGruenstrom.HoferGruenstrom.MARKET_AREAS,
             HoferGruenstrom.HoferGruenstrom.SUPPORTED_DURATIONS,
+            False,
+        )
+    if source_name == CONF_SOURCE_EPEX_PREDICTOR:
+        return (
+            sorted(EpexPredictor.EpexPredictor.MARKET_AREAS),
+            EpexPredictor.EpexPredictor.SUPPORTED_DURATIONS,
             False,
         )
 

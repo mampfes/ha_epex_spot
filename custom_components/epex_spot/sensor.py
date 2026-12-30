@@ -13,6 +13,7 @@ from .const import (
     ATTR_BUY_VOLUME_MWH,
     ATTR_DATA,
     ATTR_END_TIME,
+    ATTR_KNOWN_UNTIL,
     ATTR_QUANTILE,
     ATTR_RANK,
     ATTR_SELL_VOLUME_MWH,
@@ -76,10 +77,14 @@ class EpexSpotMarketPriceSensorEntity(EpexSpotEntity, SensorEntity):
             for e in self._source.marketdata
         ]
 
-        return {
+        attrs = {
             ATTR_DATA: data,
             self._localized.attr_name_per_kwh: self.native_value,
         }
+        known_until = self._source.known_until
+        if known_until is not None:
+            attrs[ATTR_KNOWN_UNTIL] = dt_util.as_local(known_until).isoformat()
+        return attrs
 
 
 class EpexSpotTotalPriceSensorEntity(EpexSpotEntity, SensorEntity):
@@ -116,7 +121,11 @@ class EpexSpotTotalPriceSensorEntity(EpexSpotEntity, SensorEntity):
             for e in self._source.marketdata
         ]
 
-        return {ATTR_DATA: data}
+        attrs = {ATTR_DATA: data}
+        known_until = self._source.known_until
+        if known_until is not None:
+            attrs[ATTR_KNOWN_UNTIL] = dt_util.as_local(known_until).isoformat()
+        return attrs
 
 
 class EpexSpotBuyVolumeSensorEntity(EpexSpotEntity, SensorEntity):
