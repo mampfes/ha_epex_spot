@@ -18,23 +18,17 @@
         },
         "description": "{ssl_warning}"
       },
-      "epex_predictor": {
-        "title": "EpexPredictor Server",
-        "description": "Choose a server for price forecasting.",
-        "data": {
-          "source": "Server"
-        }
-      },
       "epex_predictor_url": {
-        "title": "Custom Server URL",
-        "description": "Enter the base URL of your EpexPredictor server.",
+        "title": "EpexPredictor – Server selection",
+        "description": "Select server type \"public\" to connect to the free community instance at {public_url}, or choose \"custom\" and enter your own instance's server URL below.",
         "data": {
-          "url": "Server base URL"
+          "server_choice": "Server type",
+          "custom_url": "Custom server URL (leave empty if using public server)"
         }
       },
-      "epex_predictor_profile": {
-        "title": "EpexPredictor Configuration",
-        "description": "{epexpredictor_info}",
+      "epex_predictor_market_area": {
+        "title": "EpexPredictor – Market area and resolution",
+        "description": "Connected to: {server_url}\n\nSelect the market area and the slot duration (resolution) for the price forecast.",
         "data": {
           "market_area": "Select market area",
           "duration": "Slot duration"
@@ -54,7 +48,7 @@
       }
     },
     "error": {
-      "invalid_url": "Enter a valid HTTP(S) URL (e.g. https://epexpredictor.batzill.com)"
+      "invalid_url": "Please enter a valid HTTP(S) URL (e.g. https://epexpredictor.batzill.com)"
     }
   },
   "options": {
