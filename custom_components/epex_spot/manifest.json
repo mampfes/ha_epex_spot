@@ -1,6 +1,9 @@
 {
   "domain": "epex_spot",
   "name": "EPEX Spot",
+  "categories": [
+    "energy.energy_prices"
+  ],
   "codeowners": [
     "@mampfes",
     "@brambo123"
@@ -8,8 +11,9 @@
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/brambo123/ha_epex_spot",
+  "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/brambo123/ha_epex_spot/issues",
   "requirements": [],
-  "version": "5.0.2"
+  "version": "5.0.3"
 }
