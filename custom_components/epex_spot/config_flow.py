@@ -8,6 +8,12 @@ from typing import List, Tuple
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlowWithReload
 from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TemplateSelector,
+)
 
 from .const import (
     CONF_MARKET_AREA,
@@ -19,12 +25,18 @@ from .const import (
     CONF_SOURCE_TIBBER,
     CONF_SOURCE_ENERGYFORECAST,
     CONF_SOURCE_ENERGYCHARTS,
+    CONF_SOURCE_NORDPOOL,
     CONF_SOURCE_HOFER_GRUENSTROM,
+    CONF_SOURCE_ENERGYZERO,
+    CONF_SOURCE_JEROEN,
     CONF_SURCHARGE_ABS,
     CONF_SURCHARGE_PERC,
+    CONF_TEMPLATE_IMPORT,
+    CONF_TEMPLATE_EXPORT,
     CONF_TAX,
     CONF_TOKEN,
     CONF_DURATION,
+    CONF_BACKUP_ENTRY,
     CONFIG_VERSION,
     DEFAULT_DURATION,
     DEFAULT_SURCHARGE_ABS,
@@ -40,7 +52,10 @@ from .EPEXSpot import (
     Energyforecast,
     ENTSOE,
     EnergyCharts,
+    Nordpool,
     HoferGruenstrom,
+    EnergyZero,
+    Jeroen,
 )
 
 CONF_SOURCE_LIST = (
@@ -51,7 +66,10 @@ CONF_SOURCE_LIST = (
     CONF_SOURCE_TIBBER,
     CONF_SOURCE_ENERGYFORECAST,
     CONF_SOURCE_ENERGYCHARTS,
+    CONF_SOURCE_NORDPOOL,
     CONF_SOURCE_HOFER_GRUENSTROM,
+    CONF_SOURCE_ENERGYZERO,
+    CONF_SOURCE_JEROEN,
 )
 
 
@@ -90,11 +108,23 @@ class EpexSpotConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore
 
         areas, durations, requires_token = getParametersForSource(self._source_name)
 
+        duration_options = [
+            {"value": str(d), "label": f"{d} min"} for d in durations
+        ]
+
         data_schema = (
             vol.Schema(
                 {
                     vol.Required(CONF_MARKET_AREA): vol.In(areas),
-                    vol.Required(CONF_DURATION): vol.All(vol.Coerce(int), vol.In(durations)),
+                    vol.Required(
+                        CONF_DURATION,
+                        default=str(DEFAULT_DURATION),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=duration_options,
+                            mode=SelectSelectorMode.DROPDOWN
+                        )
+                    ),
                     vol.Required(CONF_TOKEN): vol.Coerce(str),
                 }
             )
@@ -102,20 +132,22 @@ class EpexSpotConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore
             else vol.Schema(
                 {
                     vol.Required(CONF_MARKET_AREA): vol.In(areas),
-                    vol.Required(CONF_DURATION): vol.All(vol.Coerce(int), vol.In(durations)),
+                    vol.Required(
+                        CONF_DURATION,
+                        default=str(DEFAULT_DURATION),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=duration_options,
+                            mode=SelectSelectorMode.DROPDOWN
+                        )
+                    ),
                 },
             )
         )
 
-        # Add warning for HoferGruenstrom about disabled SSL
-        description_placeholders = {"ssl_warning": ""}
-        if self._source_name == CONF_SOURCE_HOFER_GRUENSTROM:
-            description_placeholders["ssl_warning"] = "Warning: SSL certificate verification is disabled for this source."
-
         return self.async_show_form(
             step_id="market_area",
-            data_schema=data_schema,
-            description_placeholders=description_placeholders,
+            data_schema=data_schema
         )
 
     async def async_step_market_area(self, user_input=None):
@@ -131,7 +163,7 @@ class EpexSpotConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore
             data = {CONF_SOURCE: self._source_name, CONF_MARKET_AREA: market_area}
             if CONF_TOKEN in user_input:
                 data[CONF_TOKEN] = user_input[CONF_TOKEN]
-            options = {CONF_DURATION: DEFAULT_DURATION}
+            options = {CONF_DURATION: str(DEFAULT_DURATION)}
             if CONF_DURATION in user_input:
                 options[CONF_DURATION] = user_input[CONF_DURATION]
 
@@ -162,38 +194,73 @@ class EpexSpotOptionsFlow(OptionsFlowWithReload):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
+        # Get backup entries
+        current_entries = self.hass.config_entries.async_entries(DOMAIN)
+        backup_options = [{"value": "none", "label": "none"}]
+        for entry in current_entries:
+            if entry.entry_id != self.config_entry.entry_id:
+                backup_options.append({
+                    "value": entry.entry_id,
+                    "label": entry.title
+                })
+
+        # Get source parameters
         _, durations, _ = getParametersForSource(
             self.config_entry.data.get(CONF_SOURCE)
         )
 
+        duration_options = [
+            {"value": str(d), "label": f"{d} min"} for d in durations
+        ]
+
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Optional(
-                        CONF_SURCHARGE_PERC,
-                        default=self.config_entry.options.get(
-                            CONF_SURCHARGE_PERC, DEFAULT_SURCHARGE_PERC
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(
+                    {
+                        vol.Optional(CONF_BACKUP_ENTRY, default="none"): SelectSelector(
+                            SelectSelectorConfig(
+                                options=backup_options,
+                                mode=SelectSelectorMode.DROPDOWN,
+                                translation_key="backup_entry_id"
+                            )
                         ),
-                    ): vol.Coerce(float),
-                    vol.Optional(
-                        CONF_SURCHARGE_ABS,
-                        default=self.config_entry.options.get(
-                            CONF_SURCHARGE_ABS, DEFAULT_SURCHARGE_ABS
+                        vol.Optional(
+                            CONF_SURCHARGE_PERC,
+                            default=self.config_entry.options.get(
+                                CONF_SURCHARGE_PERC, DEFAULT_SURCHARGE_PERC
+                            ),
+                        ): vol.Coerce(float),
+                        vol.Optional(
+                            CONF_SURCHARGE_ABS,
+                            default=self.config_entry.options.get(
+                                CONF_SURCHARGE_ABS, DEFAULT_SURCHARGE_ABS
+                            ),
+                        ): vol.Coerce(float),
+                        vol.Optional(
+                            CONF_TAX,
+                            default=self.config_entry.options.get(CONF_TAX, DEFAULT_TAX),
+                        ): vol.Coerce(float),
+                        vol.Required(
+                            CONF_DURATION,
+                            default=str(self.config_entry.options.get(
+                                CONF_DURATION, DEFAULT_DURATION
+                            )),
+                        ): SelectSelector(
+                            SelectSelectorConfig(
+                                options=duration_options,
+                                mode=SelectSelectorMode.DROPDOWN
+                            )
                         ),
-                    ): vol.Coerce(float),
-                    vol.Optional(
-                        CONF_TAX,
-                        default=self.config_entry.options.get(CONF_TAX, DEFAULT_TAX),
-                    ): vol.Coerce(float),
-                    vol.Required(
-                        CONF_DURATION,
-                        default=self.config_entry.options.get(
-                            CONF_DURATION, DEFAULT_DURATION
-                        ),
-                    ): vol.In(durations),
-                }
+                        vol.Optional(CONF_TEMPLATE_IMPORT): TemplateSelector(),
+                        vol.Optional(CONF_TEMPLATE_EXPORT): TemplateSelector(),
+                    }
+                ),
+                self.config_entry.options
             ),
+            description_placeholders={
+                'docs_templates_url': "https://github.com/mampfes/ha_epex_spot/blob/main/docs/templates.md"
+            },
         )
 
 
@@ -246,11 +313,29 @@ def getParametersForSource(
             EnergyCharts.EnergyCharts.SUPPORTED_DURATIONS,
             False,
         )
+    if source_name == CONF_SOURCE_NORDPOOL:
+        return (
+            sorted(Nordpool.Nordpool.MARKET_AREAS),
+            Nordpool.Nordpool.SUPPORTED_DURATIONS,
+            False,
+        )
     if source_name == CONF_SOURCE_HOFER_GRUENSTROM:
         return (
             HoferGruenstrom.HoferGruenstrom.MARKET_AREAS,
             HoferGruenstrom.HoferGruenstrom.SUPPORTED_DURATIONS,
             False,
+        )
+    if source_name == CONF_SOURCE_ENERGYZERO:
+        return (
+            EnergyZero.EnergyZero.MARKET_AREAS,
+            EnergyZero.EnergyZero.SUPPORTED_DURATIONS,
+            False,
+        )
+    if source_name == CONF_SOURCE_JEROEN:
+        return (
+            Jeroen.Jeroen.MARKET_AREAS,
+            Jeroen.Jeroen.SUPPORTED_DURATIONS,
+            True,
         )
 
     return ([], [], False)

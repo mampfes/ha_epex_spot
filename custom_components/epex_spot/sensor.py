@@ -18,7 +18,8 @@ from .const import (
     ATTR_SELL_VOLUME_MWH,
     ATTR_START_TIME,
     ATTR_VOLUME_MWH,
-    CONF_SOURCE,
+    CONF_TEMPLATE_IMPORT,
+    CONF_TEMPLATE_EXPORT,
     DOMAIN,
 )
 from . import EpexSpotEntity, EpexSpotDataUpdateCoordinator as DataUpdateCoordinator
@@ -43,6 +44,15 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         EpexSpotAveragePriceSensorEntity(coordinator),
         EpexSpotMedianPriceSensorEntity(coordinator),
     ]
+    
+    # Only add the Import/Export Sensor if the template is not empty
+    import_template = config_entry.options.get(CONF_TEMPLATE_IMPORT, "")
+    if import_template and import_template.strip() != "":
+        entities.append(EpexSpotImportPriceSensorEntity(coordinator))
+        
+    export_template = config_entry.options.get(CONF_TEMPLATE_EXPORT, "")
+    if export_template and export_template.strip() != "":
+        entities.append(EpexSpotExportPriceSensorEntity(coordinator))
 
     async_add_entities(entities)
 
@@ -63,10 +73,14 @@ class EpexSpotMarketPriceSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now:
+            return None
         return self._source.marketdata_now.market_price_per_kwh
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata:
+            return {ATTR_DATA: []}
         data = [
             {
                 ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
@@ -99,12 +113,16 @@ class EpexSpotTotalPriceSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now:
+            return None
         return self._source.to_total_price(
             self._source.marketdata_now.market_price_per_kwh
         )
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata:
+            return {ATTR_DATA: []}
         data = [
             {
                 ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
@@ -118,6 +136,90 @@ class EpexSpotTotalPriceSensorEntity(EpexSpotEntity, SensorEntity):
 
         return {ATTR_DATA: data}
 
+class EpexSpotImportPriceSensorEntity(EpexSpotEntity, SensorEntity):
+    """Home Assistant sensor containing template-based import price."""
+
+    entity_description = SensorEntityDescription(
+        key="Import Price",
+        name="Import Price",
+        suggested_display_precision=6,
+        state_class=SensorStateClass.MEASUREMENT,
+    )
+
+    def __init__(self, coordinator: DataUpdateCoordinator):
+        super().__init__(coordinator, self.entity_description)
+        self._attr_icon = self._localized.icon
+        self._attr_native_unit_of_measurement = self._localized.uom_per_kwh
+
+    @property
+    def native_value(self) -> StateType:
+        if not self._source.marketdata_now:
+            return None
+        return self._source.get_import_price(
+            self._source.marketdata_now.market_price_per_kwh,
+            self._source.marketdata_now.start_time
+        )
+
+    @property
+    def extra_state_attributes(self):
+        if not self._source.marketdata:
+            return {ATTR_DATA: []}
+        data = [
+            {
+                ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
+                ATTR_END_TIME: dt_util.as_local(e.end_time).isoformat(),
+                self._localized.attr_name_per_kwh: self._source.get_import_price(
+                    e.market_price_per_kwh,
+                    e.start_time
+                ),
+            }
+            for e in self._source.marketdata
+        ]
+
+        return {ATTR_DATA: data}
+
+
+class EpexSpotExportPriceSensorEntity(EpexSpotEntity, SensorEntity):
+    """Home Assistant sensor containing template-based export price."""
+
+    entity_description = SensorEntityDescription(
+        key="Export Price",
+        name="Export Price",
+        suggested_display_precision=6,
+        state_class=SensorStateClass.MEASUREMENT,
+    )
+
+    def __init__(self, coordinator: DataUpdateCoordinator):
+        super().__init__(coordinator, self.entity_description)
+        self._attr_icon = self._localized.icon
+        self._attr_native_unit_of_measurement = self._localized.uom_per_kwh
+
+    @property
+    def native_value(self) -> StateType:
+        if not self._source.marketdata_now:
+            return None
+        return self._source.get_export_price(
+            self._source.marketdata_now.market_price_per_kwh,
+            self._source.marketdata_now.start_time
+        )
+
+    @property
+    def extra_state_attributes(self):
+        if not self._source.marketdata:
+            return {ATTR_DATA: []}
+        data = [
+            {
+                ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
+                ATTR_END_TIME: dt_util.as_local(e.end_time).isoformat(),
+                self._localized.attr_name_per_kwh: self._source.get_export_price(
+                    e.market_price_per_kwh,
+                    e.start_time
+                ),
+            }
+            for e in self._source.marketdata
+        ]
+
+        return {ATTR_DATA: data}
 
 class EpexSpotBuyVolumeSensorEntity(EpexSpotEntity, SensorEntity):
     """Home Assistant sensor containing all EPEX spot data."""
@@ -135,10 +237,14 @@ class EpexSpotBuyVolumeSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now:
+            return None
         return self._source.marketdata_now.buy_volume_mwh
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata:
+            return {ATTR_DATA: []}
         data = [
             {
                 ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
@@ -167,10 +273,14 @@ class EpexSpotSellVolumeSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now:
+            return None
         return self._source.marketdata_now.sell_volume_mwh
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata:
+            return {ATTR_DATA: []}
         data = [
             {
                 ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
@@ -199,10 +309,14 @@ class EpexSpotVolumeSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now:
+            return None
         return self._source.marketdata_now.volume_mwh
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata:
+            return {ATTR_DATA: []}
         data = [
             {
                 ATTR_START_TIME: dt_util.as_local(e.start_time).isoformat(),
@@ -231,12 +345,16 @@ class EpexSpotRankSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now or not self._source.sorted_marketdata_today:
+            return None
         return [
             e.market_price_per_kwh for e in self._source.sorted_marketdata_today
         ].index(self._source.marketdata_now.market_price_per_kwh)
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata or not self._source.sorted_marketdata_today:
+            return {ATTR_DATA: []}
         sorted_prices = [
             e.market_price_per_kwh for e in self._source.sorted_marketdata_today
         ]
@@ -268,6 +386,8 @@ class EpexSpotQuantileSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now or not self._source.sorted_marketdata_today:
+            return None
         current_price = self._source.marketdata_now.market_price_per_kwh
         min_price = self._source.sorted_marketdata_today[0].market_price_per_kwh
         max_price = self._source.sorted_marketdata_today[-1].market_price_per_kwh
@@ -275,6 +395,8 @@ class EpexSpotQuantileSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata or not self._source.sorted_marketdata_today:
+            return {ATTR_DATA: []}
         min_price = self._source.sorted_marketdata_today[0].market_price_per_kwh
         max_price = self._source.sorted_marketdata_today[-1].market_price_per_kwh
         data = [
@@ -307,11 +429,15 @@ class EpexSpotLowestPriceSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now or not self._source.sorted_marketdata_today:
+            return None
         min = self._source.sorted_marketdata_today[0]
         return min.market_price_per_kwh
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata or not self._source.sorted_marketdata_today:
+            return {ATTR_DATA: []}
         min = self._source.sorted_marketdata_today[0]
         return {
             ATTR_START_TIME: dt_util.as_local(min.start_time).isoformat(),
@@ -337,11 +463,15 @@ class EpexSpotHighestPriceSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now or not self._source.sorted_marketdata_today:
+            return None
         max = self._source.sorted_marketdata_today[-1]
         return max.market_price_per_kwh
 
     @property
     def extra_state_attributes(self):
+        if not self._source.marketdata or not self._source.sorted_marketdata_today:
+            return {ATTR_DATA: []}
         max = self._source.sorted_marketdata_today[-1]
         return {
             ATTR_START_TIME: dt_util.as_local(max.start_time).isoformat(),
@@ -367,6 +497,8 @@ class EpexSpotAveragePriceSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now or not self._source.sorted_marketdata_today:
+            return None
         s = sum(e.market_price_per_kwh for e in self._source.sorted_marketdata_today)
         return s / len(self._source.sorted_marketdata_today)
 
@@ -394,6 +526,8 @@ class EpexSpotMedianPriceSensorEntity(EpexSpotEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateType:
+        if not self._source.marketdata_now or not self._source.sorted_marketdata_today:
+            return None
         return median(
             [e.market_price_per_kwh for e in self._source.sorted_marketdata_today]
         )

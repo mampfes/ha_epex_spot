@@ -21,7 +21,7 @@ You can choose between multiple sources:
    [Awattar](https://www.awattar.de/services/api) provides a free of charge service for their customers. Market price data is available for Germany and Austria. So far no user identifiation is required.
 
 2. Energyforecast.de
-   [Energyforecast.de](https://www.energyforecast.de/api-docs/index.html) provides services to get market price data forecasts for Germany up to 96 hours into the future. An API token is required.
+   [Energyforecast.de](https://www.energyforecast.de/api-docs/index.html) provides services to get market price data forecasts for multiple market areas (AT, BE, DE-LU, DK1, DK2, FR, NL, PL) up to 96 hours into the future. An API token is required.
 
 3. SMARD.de
    [SMARD.de](https://www.smard.de) provides a free of charge API to retrieve a lot of information about electricity market including market prices. SMARD.de is serviced by the Bundesnetzagentur, Germany.
@@ -42,9 +42,16 @@ You can choose between multiple sources:
 8. Hofer Grünstrom
    [Hofer Grünstrom](https://www.hofer-grünstrom.at/tarife-zum-geld-sparen#spot) has an open API for accessing market data for Austria. So far no user identification is required. (This API is not officially documented, but was discovered by reverse engineering the Hofer Grünstrom website.)
 
-   ⚠️ **Note:** The SSL certificate used by the Hofer Grünstrom API is not trusted publicly. Therefore, when using this source, the integration will ignore SSL certificate verification. This is a potential security risk, so please be aware of this when using this source.
+9. Jeroen.nl
+   [Jeroen.nl](https://jeroen.nl/account/feeds) Is an independent platform about energy and offers a free API with Dutch EPEX Spot rates to registered users. The API is limited to a maximum of 10 requests per day, but this integration already handles this appropriately.
 
-If you like this component, please give it a star on [github](https://github.com/mampfes/hacs_epex_spot).
+10. EnergyZero
+   [EnergyZero](https://external.docs.api.staging.energyzero.nl/docs/api/rest/public/energy-market-service-get-prices) provides a public API that offers EPEX Spot market prices for the Netherlands. EnergyZero acts as the back-end platform and price provider for various dynamic energy labels, including **ANWB Energie**, **Greenchoice**, **Energie van Ons**, **Mijndomein Energie**, and **Vrijopnaam**. No registration or API token is required.
+
+11. Nord Pool
+    [Nord Pool](https://data.nordpoolgroup.com/auction/day-ahead/prices) runs the leading power market in Europe. They provide data without an API token for multiple countries.
+
+If you like this component, please give it a star on [github](https://github.com/brambo123/ha_epex_spot).
 
 ## Installation
 
@@ -52,7 +59,7 @@ If you like this component, please give it a star on [github](https://github.com
 
 2. Install **EPEX Spot** integration via HACS:
 
-   [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mampfes&repository=ha_epex_spot)
+   [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=brambo123&repository=ha_epex_spot)
 
 3. Add **EPEX Spot** integration to Home Assistant:
 
@@ -65,18 +72,56 @@ In case you would like to install manually:
 
    [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start?domain=epex_spot)
 
+## 🔄 Fallback Source (Backup Mechanism)
+
+To ensure your energy automations never fail due to temporary API outages, the integration includes a robust **Fallback Source** mechanism. This allows one EPEX Spot integration instance to automatically fetch price data from another instance if its primary API goes offline.
+
+### How it works
+If your primary data source fails to fetch today's energy prices, the integration will seamlessly check your configured Fallback Source. If that source contains valid data, it will be loaded into your primary sensors. 
+
+You will receive a persistent notification in Home Assistant whenever a fallback event occurs, so you always know where your data is coming from.
+
+### Configuration Steps
+
+1. **Set up the secondary instance:** Add a second EPEX Spot integration (e.g., using a different API provider).
+2. **Configure the primary instance:** Go to the settings of your primary EPEX Spot integration and select your secondary instance in the **Fallback source** dropdown.
+
+> ⚠️ **Important:** Both the primary integration and the fallback integration **must** have the exact same **Slot duration** configured (e.g., both set to 60 minutes or both set to 15 minutes). If the durations do not match, the fallback data will be ignored to prevent sensor corruption.
+
+### Advanced: Daisy-Chaining Fallbacks 🔗
+You can chain multiple backup sources together for maximum redundancy. For example:
+* **Instance A** (Your main sensors) uses **Instance B** as its Fallback source.
+* **Instance B** uses **Instance C** as its Fallback source.
+
+If both the APIs for Instance A and Instance B are down, Instance A will automatically traverse the chain and pull its data all the way from Instance C!
+
+## Advanced Price Templates
+
+> [!NOTE]
+> **Interval Service Behavior:** When using custom price templates, the `find_extreme_price_interval` service will automatically use your evaluated import price template as the base price. However, the integration's built-in `Total Price` calculations (such as fixed surcharges or tax percentages configured in the main options) will **still be applied** on top of it within the service calculation.
+
+The integration allows you to specify templates for **Import** and **Export** prices directly in the integration's Options flow. This is extremely useful for dynamic energy contracts where pricing includes corporate margins, taxes, time-of-day bonuses, or complex national regulations (such as §14a EnWG in Germany or SNAP in Austria).
+
+### Real-World Examples & Country Configurations
+
+We maintain a dedicated guide with fully commented, production-ready templates for various countries and energy providers.
+
+👉 **[View Advanced Price Templates Guide](https://github.com/brambo123/ha_epex_spot/blob/main/docs/templates.md)**
+
 ## Sensors
 
 This integration provides the following sensors:
 
-1. Total price
-2. Market price
-3. Average market price during the day
-4. Median market price during the day
-5. Lowest market price during the day
-6. Highest market price during the day
-7. Current market price quantile during the day
-8. Rank of the current market price during the day
+1. [Total price](#1-total-price-sensor)
+2. [Market price](#2-market-price-sensor)
+3. [Average market price during the day](#3-average-market-price-sensor)
+4. [Median market price during the day](#4-median-market-price-sensor)
+5. [Lowest market price during the day](#5-lowest-market-price-sensor)
+6. [Highest market price during the day](#6-highest-market-price-sensor)
+7. [Current market price quantile during the day](#7-quantile-sensor)
+8. [Rank of the current market price during the day](#8-rank-sensor)
+9. [Import Price](#9-import-price-sensor)
+10. [Export Price](#10-export-price-sensor)
 
 NOTE: For GB data, the prices will be shown in GBP instead of EUR. The sensor attribute names are adjusted accordingly.
 
@@ -202,6 +247,18 @@ Examples:
 - The sensor reports 0 if the current market price is the lowest during the day. There is no lower market price during the day.
 - The sensor reports 23 if the current market price is the highest during the day (if the market price will be updated hourly). There are 23 hours which are cheaper than the current hour market price.
 - The sensor reports 1 if the current market price is the 2nd cheapest during the day. There is 1 one which is cheaper than the current hour market price.
+
+### 9. Import Price Sensor
+
+The sensor value reports the calculated import price (your electricity consumption price) in €/£/kWh based on your `Import price template` configured in the integration's options.
+
+⚠️ **Note:** This sensor is only available and visible if a `Import price template` has been explicitly configured in the integration settings.
+
+### 10. Export Price Sensor
+
+The sensor value reports the calculated export price (your solar feed-in compensation) in €/£/kWh based on your `Export price template` configured in the integration's options.
+
+⚠️ **Note:** This sensor is only available and visible if a `Export price template` has been explicitly configured in the integration settings.
 
 ## Service Calls
 

@@ -15,19 +15,6 @@
           "market_area": "Select market area",
           "duration": "Slot duration",
           "token": "API Token"
-        },
-        "description": "{ssl_warning}"
-      },
-      "options": {
-        "title": "Total Price Options",
-        "description": "Configure surcharges and tax to calculate total price per kWh.",
-        "data": {
-          "percentage_surcharge": "Percentage Surcharge (%)",
-          "absolute_surcharge": "Absolute Surcharge (€/£ per kWh)",
-          "tax": "Tax (%)"
-        },
-        "data_description": {
-          "tax": "Like Value Added Tax (VAT)"
         }
       }
     }
@@ -35,15 +22,19 @@
   "options": {
     "step": {
       "init": {
-        "title": "Total Price Options",
-        "description": "Configure surcharges and tax to calculate total price per kWh.",
+        "title": "Epex Spot Options",
+        "description": "Configure surcharges and tax to calculate total price per kWh, our use custom price templates. Check out our [ready-to-use energy provider templates]({docs_templates_url})!",
         "data": {
+          "backup_entry_id": "Fallback source",
           "duration": "Slot duration",
           "percentage_surcharge": "Percentage Surcharge (%)",
           "absolute_surcharge": "Absolute Surcharge (€/£ per kWh)",
-          "tax": "Tax (%)"
+          "tax": "Tax (%)",
+          "import_template": "Import price template",
+          "export_template": "Export price template"
         },
         "data_description": {
+          "backup_entry_id": "Use this source if no valid marketdata is available",
           "tax": "Like Value Added Tax (VAT)"
         }
       }

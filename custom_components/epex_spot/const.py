@@ -18,6 +18,8 @@ CONF_SOURCE = "source"
 CONF_MARKET_AREA = "market_area"
 CONF_TOKEN = "token"
 
+CONF_BACKUP_ENTRY = "backup_entry_id"
+
 # possible values for CONF_SOURCE
 CONF_SOURCE_AWATTAR = "Awattar"
 CONF_SOURCE_SMARD_DE = "SMARD.de"
@@ -26,11 +28,16 @@ CONF_SOURCE_TIBBER = "Tibber"
 CONF_SOURCE_ENERGYFORECAST = "Energyforecast.de"
 CONF_SOURCE_ENTSOE = "ENTSO-E-Transparency"
 CONF_SOURCE_ENERGYCHARTS = "Energy-Charts.info"
+CONF_SOURCE_NORDPOOL = "Nord Pool"
 CONF_SOURCE_HOFER_GRUENSTROM = "Hofer Gruenstrom"
+CONF_SOURCE_ENERGYZERO = "EnergyZero"
+CONF_SOURCE_JEROEN = "Jeroen.nl"
 
 # configuration options for total price calculation
 CONF_SURCHARGE_PERC = "percentage_surcharge"
 CONF_SURCHARGE_ABS = "absolute_surcharge"
+CONF_TEMPLATE_IMPORT = "import_template"
+CONF_TEMPLATE_EXPORT = "export_template"
 CONF_TAX = "tax"
 
 # service call
